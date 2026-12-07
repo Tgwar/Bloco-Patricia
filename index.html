@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Leitor de Cartão — Avaliação de Bloco</title>
+<style>
+:root{--bg:#f4f5fb;--c:#fff;--t:#1e2235;--m:#667;--p:#4f46e5;--ok:#10a05a;--er:#e11d48;--wa:#e08a00;--b:#dde}
+@media(prefers-color-scheme:dark){:root{--bg:#12141f;--c:#1c2030;--t:#eef;--m:#99a;--b:#334}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--t);padding:12px;max-width:900px;margin:auto}
+.card{background:var(--c);border:1px solid var(--b);border-radius:14px;padding:12px;margin-bottom:12px}
+h1{font-size:18px;margin:4px 0 10px}h2{font-size:14px;margin:0 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input[type=text]{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid var(--b);background:var(--c);color:var(--t)}
+button.p{background:var(--p);color:#fff;border-color:var(--p);font-weight:700}
+#camBox{position:fixed;inset:0;background:#000;z-index:9;display:none;flex-direction:column}#camBox.on{display:flex}#camBox .vw{position:relative;flex:1;min-height:0}#camBox video{width:100%;height:100%;object-fit:contain}
+#guide{position:absolute;inset:6% 4%;border:3px dashed #ffffffcc;border-radius:12px;pointer-events:none;color:#fff;font:600 13px system-ui;text-align:center;padding-top:6px;text-shadow:0 1px 3px #000}
+#camBox .bar{display:flex;gap:10px;justify-content:center;padding:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+canvas{width:100%;border-radius:10px;touch-action:none;background:#000;display:block}
+.sub{margin:8px 0}.sub label{font-size:12px;color:var(--m);display:block}.sub input{width:100%;font-family:monospace;letter-spacing:1px}
+.hint{font-size:12px;color:var(--m)}.k{display:inline-block;min-width:54px;padding:3px 6px;margin:2px;border-radius:8px;font-size:12px;border:1px solid var(--b)}
+.ok{background:#10a05a22;border-color:var(--ok)}.er{background:#e11d4822;border-color:var(--er)}.wa{background:#e08a0022;border-color:var(--wa)}
+</style></head><body>
+<h1>Leitor de Cartão — Avaliação de Bloco (Ensino Médio)</h1>
+<div class="card"><div class="row">
+<select id="blk"></select>
+<button id="cam" class="p">📷 Tirar foto</button>
+<label class="hint">ou <input type="file" id="file" accept="image/*"></label>
+<button id="rot">⟳ Girar 90°</button><button id="rst">Resetar pinos</button>
+<button class="p" id="read">Ler cartão</button></div>
+<p class="hint" id="hint">1) Escolha o bloco e a foto. 2) Arraste os 4 pinos: <b>cantos superiores da caixa do NOME</b> (azul/roxo) e <b>pontas da linha de ASSINATURA</b> (laranja/verde). 3) Toque em Ler cartão.</p></div>
+<div id="camBox"><div class="vw"><video id="vid" playsinline muted></video><div id="guide">Enquadre o CARTÃO INTEIRO dentro da moldura (caixa do nome, bolinhas e linha de assinatura)</div></div><div class="bar"><button id="shot" class="p">● Capturar</button><button id="cx2">Cancelar</button></div></div>
+<div class="card"><canvas id="cv" width="900" height="500"></canvas>
+<p class="hint"><span style="color:var(--ok)">●</span> Acerto <span style="color:var(--er)">●</span> Erro <span style="color:var(--wa)">●</span> Em branco / dupla</p></div>
+<div class="card"><h2>Gabarito oficial (letras, sem espaço)</h2><div id="keys"></div>
+<label class="hint"><input type="checkbox" id="snap" checked> Ajuste fino automático por coluna</label></div>
+<div class="card"><h2>Resultado</h2><div id="res" class="hint">Nenhuma leitura ainda.</div></div>
+<script>
+const D={"blocks":{"1":{"r":8.0,"s":[{"name":"Língua Portuguesa","q":[[57.5,78.2,99.8,120.5,140.8,251.5],[57.5,78.2,99.8,120.5,140.8,271.8],[57.5,78.2,99.8,120.5,140.8,291.8],[57.5,78.2,99.8,120.5,140.8,310.9],[57.5,78.2,99.8,120.5,140.8,330.9],[198.4,219.2,240.7,261.4,281.7,251.5],[198.4,219.2,240.7,261.4,281.7,271.8],[198.4,219.2,240.7,261.4,281.7,291.8],[198.4,219.2,240.7,261.4,281.7,310.9],[198.4,219.2,240.7,261.4,281.7,330.9],[342.3,363.0,384.5,405.3,425.6,254.1],[342.3,363.0,384.5,405.3,425.6,274.4],[342.3,363.0,384.5,405.3,425.6,294.3],[342.3,363.0,384.5,405.3,425.6,313.4],[342.3,363.0,384.5,405.3,425.6,333.4],[486.4,507.2,528.7,549.4,569.7,254.1],[486.4,507.2,528.7,549.4,569.7,274.4],[486.4,507.2,528.7,549.4,569.7,294.3],[486.4,507.2,528.7,549.4,569.7,313.4],[486.4,507.2,528.7,549.4,569.7,333.4]]}]},"2":{"r":6.2,"s":[{"name":"Geografia","q":[[32.7,48.7,65.4,81.4,97.1,264.5],[32.7,48.7,65.4,81.4,97.1,280.2],[32.7,48.7,65.4,81.4,97.1,295.6],[32.7,48.7,65.4,81.4,97.1,310.4],[32.7,48.7,65.4,81.4,97.1,325.9],[129.0,145.0,161.7,177.7,193.4,264.5],[129.0,145.0,161.7,177.7,193.4,280.2],[129.0,145.0,161.7,177.7,193.4,295.6],[129.0,145.0,161.7,177.7,193.5,310.4],[129.0,145.0,161.7,177.7,193.5,325.9],[224.1,240.1,256.8,272.8,288.5,264.5],[224.1,240.1,256.8,272.8,288.5,280.2],[224.1,240.1,256.8,272.8,288.5,295.6],[224.1,240.1,256.8,272.8,288.5,310.4],[224.1,240.1,256.8,272.8,288.5,325.9]]},{"name":"História","q":[[322.2,338.3,354.9,371.0,386.7,264.5],[322.2,338.3,354.9,371.0,386.7,280.2],[322.2,338.3,354.9,371.0,386.7,295.6],[322.2,338.3,354.9,371.0,386.7,310.4],[322.2,338.3,354.9,371.0,386.7,325.9],[418.5,434.6,451.2,467.3,483.0,264.5],[418.5,434.6,451.2,467.3,483.0,280.2],[418.5,434.6,451.2,467.3,483.0,295.6],[418.5,434.6,451.2,467.3,483.0,310.4],[418.5,434.6,451.2,467.3,483.0,325.9],[513.6,529.7,546.3,562.4,578.1,264.5],[513.6,529.7,546.3,562.4,578.1,280.2],[513.6,529.7,546.3,562.4,578.1,295.6],[513.6,529.7,546.3,562.4,578.1,310.4],[513.6,529.7,546.3,562.4,578.1,325.9]]}]},"3":{"r":8.0,"s":[{"name":"Matemática","q":[[53.3,74.0,95.5,116.3,136.6,247.6],[53.3,74.0,95.5,116.3,136.6,267.9],[53.3,74.0,95.5,116.3,136.6,287.8],[53.3,74.0,95.5,116.3,136.6,306.9],[53.3,74.0,95.5,116.3,136.6,326.9],[194.2,215.0,236.5,257.2,277.5,247.6],[194.2,215.0,236.5,257.2,277.5,267.9],[194.2,215.0,236.5,257.2,277.5,287.8],[194.2,215.0,236.5,257.2,277.5,306.9],[194.2,215.0,236.5,257.2,277.5,326.9],[338.1,358.8,380.3,401.1,421.3,250.1],[338.1,358.8,380.3,401.1,421.3,270.4],[338.1,358.8,380.3,401.1,421.3,290.3],[338.1,358.8,380.3,401.1,421.4,309.4],[338.1,358.8,380.3,401.1,421.4,329.4],[482.2,503.0,524.5,545.2,565.5,250.1],[482.2,503.0,524.5,545.2,565.5,270.4],[482.2,503.0,524.5,545.2,565.5,290.3],[482.2,503.0,524.5,545.2,565.5,309.4],[482.2,503.0,524.5,545.2,565.5,329.4]]}]},"4":{"r":6.2,"s":[{"name":"L. Inglesa","q":[[29.3,45.3,61.9,77.8,93.5,264.8],[29.3,45.3,61.9,77.8,93.5,280.5],[29.3,45.3,61.9,77.8,93.5,295.8],[29.3,45.3,61.9,77.8,93.5,310.5],[29.3,45.3,61.9,77.8,93.5,325.9],[125.2,141.2,157.7,173.7,189.3,264.8],[125.2,141.2,157.7,173.7,189.3,280.5],[125.2,141.2,157.7,173.7,189.3,295.8],[125.2,141.2,157.7,173.7,189.4,310.5],[125.2,141.2,157.7,173.7,189.4,325.9]]},{"name":"Arte","q":[[222.2,238.1,254.7,270.7,286.3,264.8],[222.2,238.1,254.7,270.7,286.3,280.5],[222.2,238.1,254.7,270.7,286.3,295.8],[222.2,238.1,254.7,270.7,286.3,310.5],[222.2,238.1,254.7,270.7,286.3,325.9],[319.8,335.8,352.4,368.4,384.0,264.8],[319.8,335.8,352.4,368.4,384.0,280.5],[319.8,335.8,352.4,368.4,384.0,295.8],[319.8,335.8,352.4,368.4,384.0,310.5],[319.8,335.8,352.4,368.4,384.0,325.9]]},{"name":"Ed. Física","q":[[418.7,434.7,451.2,467.2,482.8,264.4],[418.7,434.7,451.2,467.2,482.8,280.0],[418.7,434.7,451.2,467.2,482.8,295.4],[418.7,434.7,451.2,467.2,482.9,310.1],[418.7,434.7,451.2,467.2,482.9,325.5],[516.4,532.3,548.9,564.9,580.5,264.4],[516.4,532.3,548.9,564.9,580.5,280.0],[516.4,532.3,548.9,564.9,580.5,295.4],[516.4,532.3,548.9,564.9,580.5,310.1],[516.4,532.3,548.9,564.9,580.5,325.5]]}]},"5":{"r":6.2,"s":[{"name":"Física","q":[[28.4,44.5,61.1,77.2,92.9,264.5],[28.4,44.5,61.1,77.2,92.9,280.2],[28.4,44.5,61.1,77.2,92.9,295.6],[28.4,44.5,61.1,77.2,92.9,310.4],[28.4,44.5,61.1,77.2,92.9,325.9],[124.7,140.8,157.4,173.5,189.2,264.5],[124.7,140.8,157.4,173.5,189.2,280.2],[124.7,140.8,157.4,173.5,189.2,295.6],[124.7,140.8,157.4,173.5,189.2,310.4],[124.7,140.8,157.4,173.5,189.2,325.9],[219.8,235.9,252.5,268.6,284.3,264.5],[219.8,235.9,252.5,268.6,284.3,280.2],[219.8,235.9,252.5,268.6,284.3,295.6],[219.8,235.9,252.5,268.6,284.3,310.4],[219.8,235.9,252.5,268.6,284.3,325.9]]},{"name":"Química","q":[[318.0,334.0,350.7,366.7,382.4,264.5],[318.0,334.0,350.7,366.7,382.4,280.2],[318.0,334.0,350.7,366.7,382.4,295.6],[318.0,334.0,350.7,366.7,382.4,310.4],[318.0,334.0,350.7,366.7,382.4,325.9],[414.3,430.4,447.0,463.1,478.8,264.5],[414.3,430.4,447.0,463.1,478.8,280.2],[414.3,430.4,447.0,463.1,478.8,295.6],[414.3,430.4,447.0,463.1,478.8,310.4],[414.3,430.4,447.0,463.1,478.8,325.9],[509.4,525.4,542.1,558.1,573.8,264.5],[509.4,525.4,542.1,558.1,573.8,280.2],[509.4,525.4,542.1,558.1,573.8,295.6],[509.4,525.4,542.1,558.1,573.8,310.4],[509.4,525.4,542.1,558.1,573.8,325.9]]}]},"6":{"r":6.5,"s":[{"name":"Biologia","q":[[60.0,77.0,94.6,111.6,128.2,230.7],[60.0,77.0,94.6,111.6,128.2,247.3],[60.0,77.0,94.6,111.6,128.2,263.6],[60.0,77.0,94.6,111.6,128.2,279.3],[60.0,77.0,94.6,111.6,128.2,295.6],[60.0,77.0,94.6,111.6,128.2,311.7],[60.0,77.0,94.6,111.6,128.2,327.3],[60.0,77.0,94.6,111.6,128.2,343.7],[169.3,186.3,203.9,220.9,237.5,229.8],[169.3,186.3,203.9,220.9,237.5,246.4],[169.3,186.3,203.9,220.9,237.5,262.7],[169.3,186.3,203.9,220.9,237.5,278.3],[169.3,186.3,203.9,220.9,237.5,294.7],[169.3,186.3,203.9,220.9,237.5,309.5],[169.3,186.3,203.9,220.9,237.5,325.9]]},{"name":"Sociologia","q":[[312.3,329.3,346.9,363.9,380.5,229.7],[312.3,329.3,346.9,363.9,380.5,246.3],[312.3,329.3,346.9,363.9,380.5,262.6],[312.3,329.3,346.9,363.9,380.5,278.3],[312.3,329.3,346.9,363.9,380.5,294.6],[312.3,329.3,346.9,363.9,380.5,309.4],[312.3,329.3,346.9,363.9,380.5,324.2],[312.3,329.3,346.9,363.8,380.5,339.8]]},{"name":"Filosofia","q":[[465.3,482.3,499.9,516.9,533.5,231.7],[465.3,482.3,499.9,516.9,533.5,248.3],[465.3,482.3,499.9,516.9,533.5,264.6],[465.3,482.3,499.9,516.9,533.5,280.3],[465.3,482.3,499.9,516.9,533.5,296.6],[465.3,482.3,499.9,516.9,533.5,311.4],[465.3,482.3,499.9,516.9,533.5,326.2]]}]}},"anchors":{"1":{"nb":[36.9,120.7,573.2,158.2],"sig":[85.3,495.1,373.9]},"2":{"nb":[36.9,120.7,573.2,158.2],"sig":[85.3,495.1,366.6]},"3":{"nb":[36.9,120.7,573.2,158.2],"sig":[85.3,495.1,366.6]},"4":{"nb":[36.9,120.7,573.2,158.2],"sig":[85.3,495.1,366.6]},"5":{"nb":[36.9,120.7,573.2,158.2],"sig":[85.3,495.1,366.6]},"6":{"nb":[36.9,112.2,573.2,149.7],"sig":[85.3,495.1,377.1]}}};
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d');
+let img=null,W=0,H=0,pins=[],drag=-1,reads=null,pix=null;
+const PC=['#2563eb','#7c3aed','#ea580c','#16a34a'],PN=['Nome ↖','Nome ↗','Assin. ←','Assin. →'];
+Object.keys(D.blocks).forEach(b=>{const o=document.createElement('option');o.value=b;o.textContent='Bloco 0'+b+' — '+D.blocks[b].s.map(s=>s.name).join(' / ');$('blk').appendChild(o)});
+function buildKeys(){const bl=D.blocks[$('blk').value];$('keys').innerHTML='';
+ bl.s.forEach((s,i)=>{const d=document.createElement('div');d.className='sub';d.innerHTML=`<label>${s.name} — ${s.q.length} questões</label><input type="text" id="k${i}" maxlength="${s.q.length}" autocapitalize="characters" placeholder="${'ABCDE'.repeat(4).slice(0,s.q.length)}">`;$('keys').appendChild(d)});}
+$('blk').onchange=()=>{buildKeys();reads=null;draw()};buildKeys();
+function loadImg(src){const im=new Image();im.onload=()=>{const s=Math.min(1,1800/Math.max(im.width,im.height));
+ let c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+ img=c;if(c.height>c.width)rotate();else setImg(c)};im.src=src}
+function rotate(){const c=document.createElement('canvas');c.width=img.height;c.height=img.width;const x=c.getContext('2d');x.translate(0,c.height);x.rotate(-Math.PI/2);x.drawImage(img,0,0);setImg(c)}
+function setImg(c){img=c;W=c.width;H=c.height;cv.width=W;cv.height=H;pix=c.getContext('2d').getImageData(0,0,W,H).data;resetPins();reads=null;draw()}
+function resetPins(){pins=[[.17,.21],[.93,.25],[.21,.91],[.83,.91]].map(p=>({x:p[0]*W,y:p[1]*H}))}
+$('file').onchange=e=>{const f=e.target.files[0];if(f)loadImg(URL.createObjectURL(f))};
+$('rot').onclick=()=>{if(img)rotate()};$('rst').onclick=()=>{if(img){resetPins();reads=null;draw()}};
+function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+cv.onpointerdown=e=>{if(!img)return;const p=pos(e);let b=-1,bd=(W*.05)**2;pins.forEach((q,i)=>{const d=(q.x-p.x)**2+(q.y-p.y)**2;if(d<bd){bd=d;b=i}});drag=b;if(b>=0){cv.setPointerCapture(e.pointerId);pins[b]=p;draw()}};
+cv.onpointermove=e=>{if(drag>=0){pins[drag]=pos(e);draw()}};cv.onpointerup=()=>{drag=-1;draw()};
+// Homografia 4 pontos (PDF -> imagem)
+function homog(s,d){const A=[],b=[];for(let i=0;i<4;i++){const[x,y]=s[i],[u,v]=d[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)}
+ for(let i=0;i<8;i++){let m=i;for(let r=i+1;r<8;r++)if(Math.abs(A[r][i])>Math.abs(A[m][i]))m=r;[A[i],A[m]]=[A[m],A[i]];[b[i],b[m]]=[b[m],b[i]];
+  for(let r=0;r<8;r++)if(r!==i){const f=A[r][i]/A[i][i];for(let c=i;c<8;c++)A[r][c]-=f*A[i][c];b[r]-=f*b[i]}}
+ const h=b.map((v,i)=>v/A[i][i]);h.push(1);return h}
+const ap=(h,x,y)=>{const w=h[6]*x+h[7]*y+1;return[(h[0]*x+h[1]*y+h[2])/w,(h[3]*x+h[4]*y+h[5])/w]};
+const G=(x,y)=>{x=Math.round(x);y=Math.round(y);return(x<0||y<0||x>=W||y>=H)?255:pix[(y*W+x)*4+1]};
+function keyOf(){const bl=D.blocks[$('blk').value];return bl.s.map((s,i)=>($('k'+i).value||'').toUpperCase().replace(/[^A-E]/g,''))}
+function read(){if(!img)return;const bl=D.blocks[$('blk').value],a=D.anchors[$('blk').value];
+ const src=[[a.nb[0],a.nb[1]],[a.nb[2],a.nb[1]],[a.sig[0],a.sig[2]],[a.sig[1],a.sig[2]]];
+ const h=homog(src,pins.map(p=>[p.x,p.y]));const keys=keyOf();
+ // projeta todas as bolinhas
+ const qs=[];bl.s.forEach((s,si)=>s.q.forEach((q,qi)=>{const pts=[0,1,2,3,4].map(i=>ap(h,q[i],q[5]));qs.push({si,qi,pts,col:Math.round(q[0]/6)})}));
+ const pitch=Math.hypot(qs[0].pts[1][0]-qs[0].pts[0][0],qs[0].pts[1][1]-qs[0].pts[0][1]);
+ const rpx=bl.r*pitch/20.7;
+ if($('snap').checked){const cols={};qs.forEach(q=>(cols[q.col]=cols[q.col]||[]).push(q));
+  Object.values(cols).forEach(g=>{let best=-1,bx=0,by=0,s=pitch*.4,st=Math.max(1,pitch/14);
+   for(let dy=-s;dy<=s;dy+=st)for(let dx=-s;dx<=s;dx+=st){let sc=0,n=0;g.forEach(q=>q.pts.forEach(p=>{for(let k=0;k<12;k++){const t=k*Math.PI/6;sc+=255-G(p[0]+dx+rpx*.95*Math.cos(t),p[1]+dy+rpx*.95*Math.sin(t));n++}}));sc/=n;if(sc>best){best=sc;bx=dx;by=dy}}
+   g.forEach(q=>q.pts=q.pts.map(p=>[p[0]+bx,p[1]+by]))})}
+ qs.forEach(q=>{const sc=q.pts.map(p=>{let s=0,n=0;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){s+=G(p[0]+a*rpx*.35,p[1]+b*rpx*.35);n++}return s/n});
+  const med=[...sc].sort((x,y)=>x-y)[2];q.sc=sc.map(v=>(med-v)/Math.max(60,med));
+  const m=[];q.sc.forEach((v,i)=>{if(v>.2)m.push(i)});q.m=m;q.ans=m.length===1?'ABCDE'[m[0]]:m.length?'*':'-';
+  const k=keys[q.si][q.qi];q.k=k||null;q.st=!k?'n':q.ans===k?'ok':(q.ans==='-'||q.ans==='*')?'wa':'er'});
+ reads={qs,rpx,keys,cut:qs.some(q=>q.pts.some(p=>p[0]<rpx||p[1]<rpx||p[0]>W-rpx||p[1]>H-rpx))};draw();show(bl)}
+function show(bl){const o=[];let tot=0,hit=0;
+ bl.s.forEach((s,si)=>{let h=0,n=0;const cells=reads.qs.filter(q=>q.si===si).map(q=>{if(q.k){n++;if(q.st==='ok')h++}return`<span class="k ${q.st==='n'?'':q.st}">${String(q.qi+1).padStart(2,'0')}: ${q.ans==='*'?'DUPLA':q.ans==='-'?'—':q.ans}${q.k&&q.st!=='ok'?' ('+q.k+')':''}</span>`}).join('');
+  tot+=n;hit+=h;o.push(`<h2 style="margin-top:10px">${s.name}${n?` — ${h}/${n}`:''}</h2><div>${cells}</div>`)});
+ $('res').innerHTML=(reads.cut?'<p style="color:var(--er);font-weight:700">⚠ Há bolinhas cortadas pela borda da foto — fotografe com o cartão inteiro no enquadramento.</p>':'')+(tot?`<h2>Total: ${hit}/${tot} (${Math.round(100*hit/tot)}%)</h2>`:'<p>Preencha o gabarito para ver acertos.</p>')+o.join('')}
+$('read').onclick=read;
+function draw(){if(!img){cx.fillStyle='#223';cx.fillRect(0,0,cv.width,cv.height);return}
+ cx.drawImage(img,0,0);const lw=Math.max(2,W*.0025);
+ if(reads){reads.qs.forEach(q=>q.pts.forEach((p,i)=>{const mk=q.m.includes(i),col=q.st==='ok'?'#10a05a':q.st==='er'?'#e11d48':'#e08a00';
+  if(mk||(q.k&&'ABCDE'[i]===q.k&&q.st!=='ok')){cx.beginPath();cx.arc(p[0],p[1],reads.rpx*1.25,0,7);cx.lineWidth=lw;cx.strokeStyle=mk?col:'#4f46e5';cx.setLineDash(mk?[]:[5,4]);cx.stroke();cx.setLineDash([])}
+  else if(q.st==='n'&&!mk){}}))}
+ cx.lineWidth=lw;cx.strokeStyle='#4f46e5';cx.beginPath();pins.forEach((p,i)=>{const o=[0,1,3,2][i];});
+ [[0,1],[1,3],[3,2],[2,0]].forEach(([a,b],i)=>{if(!i)cx.moveTo(pins[a].x,pins[a].y);cx.lineTo(pins[b].x,pins[b].y)});cx.stroke();
+ const r=Math.max(10,W*.012);pins.forEach((p,i)=>{cx.beginPath();cx.arc(p.x,p.y,r,0,7);cx.fillStyle=PC[i];cx.fill();cx.strokeStyle='#fff';cx.stroke();cx.fillStyle='#fff';cx.font=`bold ${r*1.1}px sans-serif`;cx.fillText(PN[i],p.x+r*1.3,p.y-r*.6)});
+ if(drag>=0){const p=pins[drag],R=W*.07,z=3,ox=p.x<W/2?W-R*2.2:R*1.2,oy=R*1.2;cx.save();cx.beginPath();cx.arc(ox,oy,R,0,7);cx.clip();
+  cx.drawImage(img,p.x-R/z,p.y-R/z,2*R/z,2*R/z,ox-R,oy-R,2*R,2*R);cx.restore();cx.beginPath();cx.arc(ox,oy,R,0,7);cx.strokeStyle='#fff';cx.lineWidth=3;cx.stroke();
+  cx.beginPath();cx.moveTo(ox-R,oy);cx.lineTo(ox+R,oy);cx.moveTo(ox,oy-R);cx.lineTo(ox,oy+R);cx.strokeStyle='#f43';cx.lineWidth=1;cx.stroke()}}
+draw();
+// ---- Câmera ao vivo ----
+let stream=null;
+function camOff(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('camBox').classList.remove('on')}
+$('cam').onclick=async()=>{
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('hint').textContent='Câmera ao vivo indisponível aqui (precisa de HTTPS). Use "Escolher arquivo" e tire a foto pelo celular.';$('file').click();return}
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:2560},height:{ideal:1440}},audio:false});
+  const v=$('vid');v.srcObject=stream;await v.play();$('camBox').classList.add('on')}
+ catch(e){$('hint').textContent='Não consegui abrir a câmera ('+(e.name||'erro')+'). Permita o acesso ou use "Escolher arquivo".';$('file').click()}};
+$('cx2').onclick=camOff;
+$('shot').onclick=()=>{const v=$('vid');if(!v.videoWidth)return;const s=Math.min(1,1800/Math.max(v.videoWidth,v.videoHeight));
+ const c=document.createElement('canvas');c.width=Math.round(v.videoWidth*s);c.height=Math.round(v.videoHeight*s);c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+ camOff();img=c;if(c.height>c.width)rotate();else setImg(c)};
+</script></body></html>
